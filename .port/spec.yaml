@@ -1,0 +1,23 @@
+type: customGithub
+description: GitHub integration for Port Ocean with support for repositories, pull requests, issues, and files
+icon: Github
+features:
+  - type: exporter
+    section: Git Providers
+    resources:
+      - kind: repository
+      - kind: pull_request
+      - kind: issue
+      - kind: file
+
+configurations:
+  - name: github_token
+    required: true
+    type: string
+    description: "GitHub Personal Access Token with repo access"
+    sensitive: true
+
+  - name: organization
+    required: false
+    type: string
+    description: "GitHub organization name (leave empty for personal repositories)"

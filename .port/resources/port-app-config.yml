@@ -1,0 +1,91 @@
+deleteDependentEntities: true
+createMissingRelatedEntities: true
+repositoryType: 'all'
+resources:
+  - kind: repository
+    selector:
+      query: 'true'
+    port:
+      entity:
+        mappings:
+          identifier: .name
+          title: .name
+          blueprint: '"customGithubRepository"'
+          properties:
+            description: if .description then .description else "" end
+            visibility: if .private then "private" else "public" end
+            defaultBranch: .default_branch
+            url: .html_url
+            language: if .language then .language else "" end
+
+  - kind: pull_request
+    selector:
+      query: 'true'
+      state: "all"
+    port:
+      entity:
+        mappings:
+          identifier: '(.repository_url | sub("^https://api.github.com/repos/"; "")) + "/pull/" + (.number | tostring)'
+          title: .title
+          blueprint: '"customGithubPullRequest"'
+          properties:
+            creator: .user.login
+            assignees: (if .assignees then [.assignees[].login] else [] end)
+            reviewers: (if .requested_reviewers then [.requested_reviewers[].login] else [] end)
+            status: .state
+            closedAt: .closed_at
+            updatedAt: .updated_at
+            value: '(.repository_url | sub("^https://api.github.com/repos/"; "") | split("/")[-1])'
+            mergedAt: (.pull_request.merged_at // .merged_at)
+            createdAt: .created_at
+            prNumber: .number
+            link: .html_url
+            leadTimeHours: >-
+              (.created_at as $createdAt | (.pull_request.merged_at // .merged_at) as $mergedAt |
+              ($createdAt | sub("\\..*Z$"; "Z") | strptime("%Y-%m-%dT%H:%M:%SZ") | mktime) as $createdTimestamp |
+              ($mergedAt | if . == null then null else sub("\\..*Z$"; "Z") |
+                strptime("%Y-%m-%dT%H:%M:%SZ") | mktime end) as $mergedTimestamp |
+              if $mergedTimestamp == null then null else (((($mergedTimestamp - $createdTimestamp) / 3600) * 100 | floor) / 100) end)
+        relations:
+          repository: '(.repository_url | sub("^https://api.github.com/repos/"; "") | split("/")[-1])'
+
+  - kind: issue
+    selector:
+      query: 'true'
+      state: "all"
+    port:
+      entity:
+        mappings:
+          identifier: .title
+          blueprint: '"customGithubIssue"'
+          properties:
+            creator: .user.login
+            assignees: (if .assignees then [.assignees[].login] else [] end)
+            labels: (if .labels then [.labels[].name] else [] end)
+            status: .state
+            createdAt: .created_at
+            closedAt: .closed_at
+            updatedAt: .updated_at
+            description: if .body then .body else "" end
+            issueNumber: .number
+            link: .html_url
+        relations:
+          repository: '(.repository_url | sub("^https://api.github.com/repos/"; "") | split("/")[-1])'
+
+
+  - kind: file
+    selector:
+      query: 'true'
+    port:
+      entity:
+        mappings:
+          identifier: (.path // .sha // .filename) | tostring
+          title: .path // .filename
+          blueprint: '"customFile"'
+          properties:
+            path: .path
+            content: (.raw_content // .content // .text // "")
+            parsedContent: (.parsedContent // .parsed_content // {})
+            link: (.html_url // .url // "")
+        relations:
+          repository: '(.repository_url | sub("^https://api.github.com/repos/"; "") | split("/")[-1])'
